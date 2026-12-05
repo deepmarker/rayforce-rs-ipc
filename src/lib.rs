@@ -29,7 +29,7 @@
 //! | [`sym`] | Local intern table. A symbol travels as a string, so an id is ours alone — it exists so a column holds one int per row. |
 //! | [`value`] | The value model. A column is an ordinary `Vec`, written straight into the frame. |
 //! | [`wire`] | The 16-byte frame header, and the delta+RLE decoder for a compressed frame. |
-//! | [`conn`] | A blocking client: connect, handshake, [`Conn::send_async`], [`Conn::send_sync`]. |
+//! | [`conn`] | A blocking client: connect, handshake, [`Conn::send_async`], [`Conn::send_sync`], and [`Conn::recv_push`] for what a server publishes. |
 //! | [`temporal`] | Checked conversions between Unix time and Rayforce's 2000-01-01 epoch. |
 //! | [`column`] | A column built a row at a time, already in wire layout. |
 //!

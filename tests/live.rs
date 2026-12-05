@@ -112,6 +112,38 @@ fn a_request_can_carry_its_own_deadline() {
 }
 
 #[test]
+fn published_messages_are_received_while_idle() {
+    let Some(server) = server(3) else {
+        eprintln!("skipping the live test: rayforce is not on PATH");
+        return;
+    };
+    let frame = Duration::from_secs(5);
+    let mut subscriber = Conn::connect("127.0.0.1", server.port).expect("connect");
+    eval(&mut subscriber, "(.mc.sub \"ticks\")");
+    // Nothing published: the wait ends quietly and the connection stays usable.
+    let quiet = subscriber
+        .recv_push(Duration::from_millis(50), frame)
+        .expect("quiet wait");
+    assert_eq!(quiet, None);
+    let mut publisher = Conn::connect("127.0.0.1", server.port).expect("connect");
+    eval(&mut publisher, "(.mc.pub \"ticks\" 42)");
+    let message = subscriber
+        .recv_push(Duration::from_secs(5), frame)
+        .expect("push")
+        .expect("a message");
+    let Value::List(parts) = message else {
+        panic!("not a call: {message:?}");
+    };
+    // (upd topic seq (quote payload))
+    assert_eq!(parts.len(), 4, "{parts:?}");
+    assert_eq!(parts[1], Value::Str("ticks".into()), "{parts:?}");
+    assert_eq!(parts[2], Value::I64(1), "{parts:?}");
+    assert_eq!(eval(&mut subscriber, "(+ 40 2)"), Value::I64(42));
+    drop(server);
+    assert!(subscriber.recv_push(Duration::from_secs(5), frame).is_err());
+}
+
+#[test]
 fn encode_and_read_back() {
     let Some(server) = server(0) else {
         eprintln!("skipping the live test: rayforce is not on PATH");

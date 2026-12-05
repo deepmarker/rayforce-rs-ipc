@@ -29,7 +29,7 @@ This is a Rust port of the OCaml client in
 | `sym` | Local intern table. A symbol travels as a string, so an id is ours alone — it exists so a column holds one int per row. |
 | `value` | The value model, sized and filled straight into a `Vec<u8>`. A column is an ordinary `Vec`. |
 | `wire` | The 16-byte frame header, and the delta+RLE decoder for a compressed frame. |
-| `conn` | A blocking client: connect, handshake, `send_async`, `send_sync`. |
+| `conn` | A blocking client: connect, handshake, `send_async`, `send_sync`, and `recv_push` for what a server publishes. |
 | `column` | A column built a row at a time, already in wire layout. |
 | `temporal` | Checked conversions between Unix time and Rayforce's 2000-01-01 epoch. |
 

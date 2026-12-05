@@ -243,6 +243,50 @@ impl Conn {
         }
     }
 
+    /// Wait up to `wait` for a frame the server pushes while no request is in flight, such as a
+    /// `.mc.pub` delivery. `Ok(None)` when none began in that time, and the connection stays
+    /// usable. A frame that has begun is then read whole, within `frame` for each read.
+    ///
+    /// # Errors
+    ///
+    /// As [`Conn::send_sync`], plus [`Error::Protocol`] for a response nobody asked for, or when
+    /// the server closed the connection. After an error the connection is not reusable.
+    pub fn recv_push(&mut self, wait: Duration, frame: Duration) -> Result<Option<Value>> {
+        if self.closed {
+            return Err(Error::Closed);
+        }
+        if wait.is_zero() || frame.is_zero() {
+            return Err(Error::protocol(
+                "a receive timeout must be greater than zero",
+            ));
+        }
+        // Peek first: a timeout there consumes nothing, whereas one inside a frame would.
+        self.stream.set_read_timeout(Some(wait))?;
+        match self.stream.peek(&mut [0_u8; 1]) {
+            Ok(0) => return Err(Error::protocol("connection closed by the server")),
+            Ok(_) => {}
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                self.stream.set_read_timeout(None)?;
+                return Ok(None);
+            }
+            Err(error) => return Err(Error::Io(error)),
+        }
+        self.stream.set_read_timeout(Some(frame))?;
+        let result = self.read_frame();
+        let _ = self.stream.set_read_timeout(None);
+        match result? {
+            (MsgType::Response, _) => Err(Error::protocol("a response nobody asked for")),
+            (MsgType::Async | MsgType::Sync, value) => Ok(Some(value)),
+        }
+    }
+
     fn send(&mut self, msg_type: MsgType, value: &Value) -> Result<()> {
         if self.closed {
             return Err(Error::Closed);
